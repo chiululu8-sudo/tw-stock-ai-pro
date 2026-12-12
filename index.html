@@ -7414,7 +7414,7 @@ window.LiveTaiwanStock = (() => {
       .then(job.resolve)
       .catch(job.reject)
       .finally(() => {
-        setTimeout(() => { _active--; _pump(); }, 40);
+        setTimeout(() => { _active--; _pump(); }, 110);
       });
   }
 
@@ -7454,11 +7454,13 @@ window.LiveTaiwanStock = (() => {
     };
 
     return _enqueue(async () => {
-      try {
-        return await runOnce();
-      } catch (err) {
-        await new Promise(r => setTimeout(r, 450));
-        return await runOnce();
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          return await runOnce();
+        } catch (err) {
+          if (attempt === 2) throw err;
+          await new Promise(r => setTimeout(r, 500 * (attempt + 1)));
+        }
       }
     });
   }
@@ -8335,7 +8337,7 @@ ${patList || "- 近期無明顯結構型態"}
           <div style="font-size:13px;color:var(--up);font-weight:700;">▲ 做多綜合得分 (BULL SCORE)</div>
           <div class="ls-big-num c-up">${ls.totalBull} <span style="font-size:16px;color:var(--text-muted);">/ 100</span></div>
           <div style="font-size:12.5px;color:var(--text-secondary);">
-            基本面 ${ls.fund.bull} · 技術面 ${ls.tech.bull} · 籌碼面 ${ls.chip.bull}
+            基本面 ${ls.fund.bull} · 技術面 ${ls.tech.bull} · 籌碼面 ${ls.chip.bull}<br/><span style="font-size:11px;color:var(--warn);">資料完整度 ${d.completeness || 100}% (缺 ${ls.fund.missCount + ls.chip.missCount} 項)</span>
           </div>
         </div>
 
@@ -8443,8 +8445,8 @@ ${patList || "- 近期無明顯結構型態"}
       };
     });
 
-    // 非同步計算大盤環境濾網 (0050) 與相對強弱 Alpha
-    (async () => {
+    // 延遲 1.2 秒再載入大盤環境濾網 (0050)，避免與主股票搶 FinMind 並發額度
+    setTimeout(async () => {
       try {
         const mkt = await LiveTaiwanStock.fetchFullStockData("0050", state.token);
         const mp = mkt.prices;
@@ -8466,7 +8468,7 @@ ${patList || "- 近期無明顯結構型態"}
           }
         }
       } catch (_) {}
-    })();
+    }, 1200);
 
     const kcv = $("cv-hub-kline");
     StockCharts.drawMainKline(kcv, d.prices, a, { count: 90, showLevels: true, showLongMA: true, height: 260 });
