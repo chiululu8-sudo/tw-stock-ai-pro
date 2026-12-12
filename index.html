@@ -8366,9 +8366,13 @@ ${patList || "- 近期無明顯結構型態"}
         <div class="ls-score-box bull">
           <div style="font-size:13px;color:var(--up);font-weight:700;">▲ 做多綜合得分 (BULL SCORE)</div>
           <div class="ls-big-num c-up">${ls.totalBull} <span style="font-size:16px;color:var(--text-muted);">/ 100</span></div>
-          <div style="font-size:12.5px;color:var(--text-secondary);">
-            基本面 ${ls.fund.bull} · 技術面 ${ls.tech.bull} · 籌碼面 ${ls.chip.bull} <span style="opacity:0.7;">(依 ${state.weights.fund}/${state.weights.tech}/${state.weights.chip}% 加權)</span><br/><span style="font-size:11px;color:var(--warn);">資料完整度 ${d.completeness || 100}% (缺 ${ls.fund.missCount + ls.chip.missCount} 項)</span>
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:2px;">
+            設定權重：基本 ${state.weights.fund}% · 技術 ${state.weights.tech}% · 籌碼 ${state.weights.chip}%
           </div>
+          <div style="font-size:13px;color:var(--text-primary);font-weight:700;">
+            得到分數為：基本 ${ls.fund.bull} · 技術 ${ls.tech.bull} · 籌碼 ${ls.chip.bull}
+          </div>
+          <div style="font-size:11px;color:var(--warn);margin-top:4px;">資料完整度 ${d.completeness || 100}% (缺 ${ls.fund.missCount + ls.chip.missCount} 項)</div>
         </div>
 
         <div class="ls-score-box" style="display:flex;flex-direction:column;justify-content:center;align-items:center;">
@@ -8396,9 +8400,13 @@ ${patList || "- 近期無明顯結構型態"}
         <div class="ls-score-box bear">
           <div style="font-size:13px;color:var(--down);font-weight:700;">▼ 做空綜合得分 (BEAR SCORE)</div>
           <div class="ls-big-num c-down">${ls.totalBear} <span style="font-size:16px;color:var(--text-muted);">/ 100</span></div>
-          <div style="font-size:12.5px;color:var(--text-secondary);">
-            基本面 ${ls.fund.bear} · 技術面 ${ls.tech.bear} · 籌碼面 ${ls.chip.bear} <span style="opacity:0.7;">(同權重 ${state.weights.fund}/${state.weights.tech}/${state.weights.chip}%)</span><br/><span style="font-size:11px;color:var(--text-muted);">註：未達多空門檻之指標歸為「中性」，故 多+空 ≤ 100</span>
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:2px;">
+            設定權重：基本 ${state.weights.fund}% · 技術 ${state.weights.tech}% · 籌碼 ${state.weights.chip}%
           </div>
+          <div style="font-size:13px;color:var(--text-primary);font-weight:700;">
+            得到分數為：基本 ${ls.fund.bear} · 技術 ${ls.tech.bear} · 籌碼 ${ls.chip.bear}
+          </div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">註：未達多空門檻之指標歸為「中性」</div>
         </div>
       </div>
 
