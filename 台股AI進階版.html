@@ -2367,7 +2367,7 @@ body {
     <!-- ==================== 頂部雙核心系統切換大導航列 ==================== -->
     <header class="top-master-navbar">
         <div class="brand-logo">
-            <span class="brand-title">◆ 曜石量化 · 台股多空決策系統 <span style="font-size:12px;background:#f59e0b;color:#090c12;padding:2px 8px;border-radius:999px;vertical-align:middle;margin-left:6px;font-weight:900;">v2.1</span></span>
+            <span class="brand-title">◆ 曜石量化 · 台股多空決策系統 <span style="font-size:12px;background:#f59e0b;color:#090c12;padding:2px 8px;border-radius:999px;vertical-align:middle;margin-left:6px;font-weight:900;">v2.2</span></span>
             <span class="brand-sub">基本面 25% × 技術面 45% × 籌碼面 30% · 做多 / 做空 雙向獨立計分</span>
         </div>
         <div class="top-right-tools">
@@ -2408,6 +2408,7 @@ body {
         <button class="nav-item" data-tab="fundamentals"><span class="nav-icon">💲</span><span class="nav-label">基本面 & 尋寶</span><span class="nav-tag">基本</span></button>
         <button class="nav-item" data-tab="kline"><span class="nav-icon">⫼</span><span class="nav-label">K線工作台</span><span class="nav-tag">技術</span></button>
         <button class="nav-item" data-tab="chip_risk"><span class="nav-icon">⛁</span><span class="nav-label">籌碼面解析</span><span class="nav-tag">籌碼</span></button>
+        <button class="nav-item" data-tab="etf_warrant"><span class="nav-icon">🏦</span><span class="nav-label">ETF & 權證</span><span class="nav-tag">熱門專區</span></button>
         <button class="nav-item" data-tab="pattern_screener"><span class="nav-icon">🎯</span><span class="nav-label">型態選股</span><span class="nav-tag">交易</span></button>
         <div class="nav-divider"></div>
         <button class="nav-item" id="btn-toggle-adv-nav" style="color:var(--accent);font-size:12px;" onclick="document.getElementById('adv-nav-group').classList.toggle('hidden');return false;">
@@ -7350,7 +7351,7 @@ window.StockCharts = (() => {
 
 /* === 純前端全市場 FinMind 即時連網引擎 === */
 window.LiveTaiwanStock = (() => {
-  const STOCK_INFO_CACHE_KEY = "radar_tw_stock_info_v1";
+  const STOCK_INFO_CACHE_KEY = "radar_tw_stock_info_v2";
   const STOCK_DATA_MEM_CACHE = new Map();
   let stockCatalogList = [];
   let stockCatalogMap = new Map();
@@ -7483,7 +7484,7 @@ window.LiveTaiwanStock = (() => {
       const cleaned = [];
       for (const r of rows) {
         if (!r.stock_id || seen.has(r.stock_id)) continue;
-        if (!/^[0-9]{4,6}$/.test(r.stock_id)) continue;
+        if (!/^[0-9]{4,6}[A-Z]?$/.test(r.stock_id)) continue;
         if (r.type !== "twse" && r.type !== "tpex") continue;
         seen.add(r.stock_id);
         cleaned.push({
@@ -8325,6 +8326,7 @@ ${patList || "- 近期無明顯結構型態"}
     else if (t === "chip_risk") renderChipRisk(container);
     else if (t === "ai_judge") renderAiJudge(container);
     else if (t === "news") renderNews(container);
+    else if (t === "etf_warrant") renderEtfWarrant(container);
     else if (t === "pattern_screener") renderPatternScreener(container);
     else if (t === "screener") renderScreener(container);
     else if (t === "alerts") renderAlerts(container);
@@ -9850,6 +9852,150 @@ ${patList || "- 近期無明顯結構型態"}
     `;
   }
 
+
+
+  // 0D. ETF 與權證實戰中心
+  function renderEtfWarrant(el) {
+    const d = state.data, a = state.analysis, cs = a.chipSignals;
+    const cur = a.last.close;
+    const atr = a.lastAtr || +(cur * 0.02).toFixed(2);
+
+    el.innerHTML = `
+      <div class="card" style="margin-bottom:12px;">
+        ${cardHead("ETF", "熱門台股 ETF 即時戰情掃描", "市值型 · 高股息 · 槓桿反1 · 美債 · 半導體主題 (依均線支撐與殖利率評分)", "")}
+        <div class="toolbar-row">
+          <button class="pill-btn primary" data-epool="core">🏛️ 市值/高股息熱門 ETF</button>
+          <button class="pill-btn" data-epool="lev">⚡ 正2 / 反1 / 美債 ETF</button>
+          <button class="pill-btn" data-epool="semi">💻 AI / 半導體 / 科技 ETF</button>
+        </div>
+        <div id="etf-status" style="font-size:12px;color:var(--text-secondary);margin-bottom:6px;">點擊上方分類立即即時連線掃描 ETF 均線位階、殖利率與法人動向</div>
+        <div style="overflow-x:auto;">
+          <table class="data-table">
+            <thead>
+              <tr><th>代號名稱</th><th>現價</th><th>漲跌%</th><th>20日均價</th><th>距季線%</th><th>近4季現金股利</th><th>推估殖利率</th><th>法人(5日)</th><th>ETF 技術狀態</th><th>操作</th></tr>
+            </thead>
+            <tbody id="etf-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2col">
+        <div class="card">
+          ${cardHead("W1", `權證避險熱度雷達 (${d.symbol} ${d.name})`, "連動自營商避險買賣超與現股波動率", "")}
+          <div class="kv-list" style="margin-top:6px;">
+            <div class="kv-row"><span class="kv-k">自營商「避險」近5日淨額</span><span class="kv-v ${cs.dealerHedge5 >= 0 ? "c-up" : "c-down"}">${cs.dealerHedge5 >= 0 ? "+" : ""}${cs.dealerHedge5.toLocaleString()} 張</span></div>
+            <div class="kv-row"><span class="kv-k">權證避險熱度判讀</span><span class="kv-v c-warn">${cs.dealerHedgeSignal}</span></div>
+            <div class="kv-row"><span class="kv-k">現股 ATR(14) 單日波動</span><span class="kv-v c-info">${atr} 元 (${a.atrPct}%)</span></div>
+            <div class="kv-row"><span class="kv-k">現股方向參考 (技術+籌碼)</span><span class="kv-v">${a.trendLabel} · ${a.mainBehavior}</span></div>
+          </div>
+          <div class="card-foot" style="background:var(--card-bg-alt);padding:12px;border-radius:10px;margin-top:10px;line-height:1.7;">
+            <b>📌 權證挑選黃金 4 原則 (實戰篩選)：</b><br/>
+            1. <b>價內外程度</b>：優先選「<b>價外 10% ～ 價內 5%</b>」（槓桿夠且時間損耗不會過高）。<br/>
+            2. <b>剩餘天數</b>：建議 <b>90 天以上</b>（低於 30 天 Theta 時間價值衰減極快）。<br/>
+            3. <b>方向配合</b>：現股站上均線且 <b>自營避險轉正＋ADX≥25</b> 時，認購權證勝率較高；反之空頭時勿盲目搶認購。<br/>
+            4. <b>流通性</b>：挑選造市商買賣價差小、掛單量充足之權證。
+          </div>
+        </div>
+
+        <div class="card">
+          ${cardHead("W2", "權證價內外與實質槓桿試算器", `以現股 ${d.symbol} 現價 ${cur} 元即時計算`, "")}
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+            <div><label class="form-label">權證方向</label><select id="wr-type" class="form-input"><option value="call">認購權證 (看多 Call)</option><option value="put">認售權證 (看空 Put)</option></select></div>
+            <div><label class="form-label">權證市價 (元)</label><input id="wr-price" type="number" step="0.01" class="form-input" value="1.50"></div>
+            <div><label class="form-label">履約價 (元)</label><input id="wr-strike" type="number" step="0.1" class="form-input" value="${(cur * 1.05).toFixed(1)}"></div>
+            <div><label class="form-label">行使比例 (如 0.1 / 0.05)</label><input id="wr-ratio" type="number" step="0.01" class="form-input" value="0.05"></div>
+            <div><label class="form-label">剩餘天數 (天)</label><input id="wr-days" type="number" class="form-input" value="120"></div>
+            <div style="display:flex;align-items:flex-end;"><button class="pill-btn primary" id="wr-calc-btn" style="width:100%;">⚡ 立即試算</button></div>
+          </div>
+          <div id="wr-result"></div>
+        </div>
+      </div>
+    `;
+
+    const scanEtf = async (poolKey) => {
+      const pools = {
+        core: ["0050","006208","0056","00878","00919","00929","00713","00940"],
+        lev: ["00631L","00632R","00675L","00679B","00687B","00937B"],
+        semi: ["00881","00891","00892","00904","00935","00757"]
+      };
+      const ids = pools[poolKey] || pools.core;
+      $("etf-status").textContent = `正在即時連線掃描 ${ids.length} 檔 ETF 真實數據...`;
+      $("etf-tbody").innerHTML = '<tr><td colspan="10" style="text-align:center;padding:16px;">掃描中...</td></tr>';
+
+      const res = await Promise.allSettled(ids.map(id => LiveTaiwanStock.fetchFullStockData(id, state.token)));
+      const rows = [];
+      res.forEach(r => {
+        if (r.status !== "fulfilled") return;
+        const sd = r.value, an = StockEngine.analyzeStock(sd);
+        const p = an.last.close;
+        const ma20 = an.ma20.at(-1) || p;
+        const ma60 = an.ma60.at(-1) || p;
+        const dist60 = (((p - ma60) / ma60) * 100).toFixed(2);
+        const lastDiv = sd.dividends && sd.dividends.length ? sd.dividends[sd.dividends.length - 1] : { cash: 0, yield_pct: 0 };
+        const last5 = sd.prices.slice(-5);
+        const redDays = last5.filter(x => x.close >= x.open).length;
+        const etfState = p >= ma20 && p >= ma60 ? "站穩月季線 (多頭)" : (p < ma60 && redDays >= 3 ? "低檔連紅打底訊號" : "跌破均線整理");
+        rows.push({ sd, an, ma20: ma20.toFixed(2), dist60, lastDiv, etfState });
+      });
+
+      $("etf-status").textContent = `掃描完成：共取得 ${rows.length} 檔 ETF 即時報價與股利資料。`;
+      $("etf-tbody").innerHTML = rows.map(r => `
+        <tr>
+          <td><b style="cursor:pointer;" onclick="window.__goStockTab('${r.sd.symbol}','decision')">${r.sd.symbol} ${r.sd.name}</b></td>
+          <td><b>${r.an.last.close}</b></td>
+          <td class="${r.an.pct >= 0 ? "c-up" : "c-down"}">${r.an.pct >= 0 ? "+" : ""}${r.an.pct}%</td>
+          <td>${r.ma20}</td>
+          <td class="${r.dist60 >= 0 ? "c-up" : "c-down"}">${r.dist60 >= 0 ? "+" : ""}${r.dist60}%</td>
+          <td>${r.lastDiv.cash || "--"} 元</td>
+          <td class="c-info">${r.sd.fundamentals.dy || r.lastDiv.yield_pct || "--"}%</td>
+          <td class="${r.an.inst5 >= 0 ? "c-up" : "c-down"}">${r.an.inst5.toLocaleString()}</td>
+          <td><b>${r.etfState}</b></td>
+          <td><button class="mini-action-btn" onclick="window.__goStockTab('${r.sd.symbol}','kline')">看K線</button></td>
+        </tr>
+      `).join("");
+    };
+
+    el.querySelectorAll("[data-epool]").forEach(b => b.onclick = () => scanEtf(b.dataset.epool));
+    scanEtf("core");
+
+    const calcWarrant = () => {
+      const wType = $("wr-type").value;
+      const wPrice = Math.max(0.01, parseFloat($("wr-price").value) || 1.5);
+      const strike = Math.max(0.1, parseFloat($("wr-strike").value) || cur);
+      const ratio = Math.max(0.001, parseFloat($("wr-ratio").value) || 0.05);
+      const days = Math.max(1, parseInt($("wr-days").value, 10) || 120);
+
+      const moneyness = wType === "call"
+        ? ((cur - strike) / strike) * 100
+        : ((strike - cur) / strike) * 100;
+      const moneyLabel = moneyness >= 0 ? `價內 ${moneyness.toFixed(1)}%` : `價外 ${Math.abs(moneyness).toFixed(1)}%`;
+
+      const estDelta = Math.max(0.12, Math.min(0.92, 0.5 + (moneyness / 35)));
+      const effLev = ((cur * ratio) / wPrice) * estDelta;
+      const atrMovePct = a.atrPct * effLev;
+
+      let timeWarn = "✅ 天期充裕";
+      if (days < 30) timeWarn = "⚠ <30天極高時間損耗風險";
+      else if (days < 60) timeWarn = "⚠ <60天時間損耗加速";
+
+      $("wr-result").innerHTML = `
+        <div class="grid-3col">
+          <div class="kpi-card"><div class="kpi-label">價內外程度</div><div class="kpi-val sm ${moneyness >= -12 ? "c-info" : "c-down"}">${moneyLabel}</div></div>
+          <div class="kpi-card"><div class="kpi-label">預估實質槓桿</div><div class="kpi-val sm c-warn">${effLev.toFixed(2)} 倍</div></div>
+          <div class="kpi-card"><div class="kpi-label">現股波動1ATR影響</div><div class="kpi-val sm c-up">±${atrMovePct.toFixed(1)}%</div></div>
+        </div>
+        <div class="card-foot" style="margin-top:8px;">
+          天期檢查：<b>${timeWarn}</b> ｜ 提示：若價外超過 15% 且天數 &lt;60 天，極易看對方向卻因時間價值歸零而虧損。
+        </div>
+      `;
+    };
+    $("wr-calc-btn").onclick = calcWarrant;
+    $("wr-type").onchange = () => {
+      $("wr-strike").value = $("wr-type").value === "call" ? (cur * 1.05).toFixed(1) : (cur * 0.95).toFixed(1);
+      calcWarrant();
+    };
+    calcWarrant();
+  }
 
   // 12B. 型態選股 (只掃描最近剛成型的型態 + AI 成功率評估)
   function renderPatternScreener(el) {
